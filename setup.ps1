@@ -8,9 +8,9 @@ Run it either way:
 It is safe to run again (to update, or to retry the phone step): finished steps are skipped.
 
 What it installs, all from the official publishers:
-  Python 3.12 (winget, python.org) · Android platform-tools / adb (winget, Google) · OBS Studio for its
-  virtual camera (winget, OBS Project) · VB-CABLE virtual audio cable (vb-audio.com, Authenticode signature
-  checked) · Python packages (PyPI, pinned versions) · MediaPipe selfie model (Google, SHA-256 checked).
+  Python 3.12 (winget, python.org) - Android platform-tools / adb (winget, Google) - OBS Studio for its
+  virtual camera (winget, OBS Project) - VB-CABLE virtual audio cable (vb-audio.com, Authenticode signature
+  checked) - Python packages (PyPI, pinned versions) - MediaPipe selfie model (Google, SHA-256 checked).
 Nothing is sent anywhere; PhoneBridge itself works only over the USB cable.
 #>
 [CmdletBinding()]
@@ -194,8 +194,12 @@ function Get-Apk($app) {
     New-Item -ItemType Directory -Force $InstallDir | Out-Null
     Invoke-WebRequest $asset.browser_download_url -OutFile $apk -UseBasicParsing
     if ($sums) {
-        $want = ((Invoke-WebRequest $sums.browser_download_url -UseBasicParsing).Content -split "`n" |
-                 Where-Object { $_ -match 'PhoneBridge\.apk' } | Select-Object -First 1).Split(' ')[0]
+        $sumFile = Join-Path $InstallDir 'SHA256SUMS.txt'   # GitHub serves it as binary: save it, then read it
+        Invoke-WebRequest $sums.browser_download_url -OutFile $sumFile -UseBasicParsing
+        $line = Get-Content $sumFile | Where-Object { $_ -match 'PhoneBridge\.apk' } | Select-Object -First 1
+        Remove-Item $sumFile
+        if (-not $line) { Remove-Item $apk; Fail "SHA256SUMS.txt has no entry for PhoneBridge.apk. Not installing it." }
+        $want = $line.Split(' ')[0]
         if ((Get-FileHash $apk).Hash -ne $want.ToUpper()) { Remove-Item $apk; Fail "The downloaded APK's checksum doesn't match. Not installing it." }
     }
     return $apk
