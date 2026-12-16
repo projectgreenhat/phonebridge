@@ -1,0 +1,19 @@
+.toolchain/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+pc/.venv/
+pc/third_party/
+__pycache__/
+*.pyc
+.claude/settings.local.json
+pc/data/
+pc/models/
+CLAUDE.local.md
+*.jks
+*.keystore
+*.apk
+# third-party Claude skills: not redistributed (see .claude/skills/SOURCES.md)
+.claude/skills/*/
+!.claude/skills/project-orchestrator/
