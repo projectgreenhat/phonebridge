@@ -7,7 +7,8 @@ from pathlib import Path
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 _PATH = DATA_DIR / "config.json"
 _DEFAULTS = {"token": "", "rotation": "auto", "framing": "fill", "mirror": False, "mic": True, "cam": False,
-             "bg_mode": "none", "bg_color": "#3b4252", "bg_image": "", "bg_blur": 25}
+             "bg_mode": "none", "bg_color": "#3b4252", "bg_image": "", "bg_blur": 25,
+             "mic_gain_db": 10.0}
 
 
 class Config:

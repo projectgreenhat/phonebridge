@@ -67,6 +67,9 @@ PhoneBridge starts with Windows and sits in the system tray (bottom-right, maybe
 
 | Control | What it does |
 |---|---|
+| Mic | Auto, Main (bottom) or Top (back). Auto is best on most phones |
+| Noise reduction | on: call-style echo cancellation + noise suppression (default); off: plain microphone |
+| Boost | raises your voice level (default +10 dB); a limiter stops loud speech from distorting. Watch the Level bar: mostly green, rarely amber |
 | Front / Back | switch phone cameras |
 | Flash | turns the back camera's light on (handy in a dark room) |
 | Quality | 1080p (sharper, default) or 720p (cooler phone) |
@@ -93,6 +96,7 @@ Changing quality or switching cameras restarts the phone camera: the call freeze
 | Phone install blocked (Xiaomi) | Open **Files â†’ Downloads â†’ PhoneBridge.apk** on the phone and tap **Install**, or turn on **Install via USB** and run setup again. |
 | No "CABLE Output" microphone | Restart the PC once after installing VB-CABLE. |
 | Camera not listed in the call app | Close and reopen the call app (or refresh the browser tab) once after installing. |
+| People say you're too quiet | Raise **Boost** in the window until the Level bar reaches about half way when you talk normally. |
 | Camera stops after a while (Xiaomi) | In the phone app, tap **Allow running in background**; in MIUI, set PhoneBridge's battery saver to **No restrictions**. |
 | Anything else | Tray menu â†’ **Open log folder**, and look at `phonebridge.log`. |
 

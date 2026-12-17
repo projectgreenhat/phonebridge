@@ -16,6 +16,9 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -43,6 +46,8 @@ class BridgeService : Service() {
     @Volatile var zoom = 1.0f; private set
     @Volatile var exposure = 0; private set
     @Volatile var torch = false; private set
+    @Volatile var micMode = "voice"; private set
+    @Volatile var micDevice = "auto"; private set
     @Volatile var pcConnected = false; private set
     @Volatile var lastError: String? = null; private set
     @Volatile var token: String = ""; private set
@@ -61,6 +66,8 @@ class BridgeService : Service() {
         token = prefs.getString("token", "") ?: ""
         facing = prefs.getString("facing", "back") ?: "back"
         quality = if (prefs.getString("quality", "1080p") == "720p") "720p" else "1080p"
+        micMode = if (prefs.getString("micMode", "voice") == "raw") "raw" else "voice"
+        micDevice = prefs.getString("micDevice", "auto") ?: "auto"
         zoom = prefs.getFloat("zoom", 1.0f)
         exposure = prefs.getInt("exposure", 0)
         createChannel()
@@ -142,6 +149,33 @@ class BridgeService : Service() {
         changed()
     }
 
+    @Synchronized fun setMicMode(m: String) {
+        val nm = if (m == "raw") "raw" else if (m == "voice") "voice" else return
+        if (nm == micMode) return
+        micMode = nm
+        getSharedPreferences("bridge", MODE_PRIVATE).edit().putString("micMode", nm).apply()
+        if (micOn) mic.restartRecorder()
+        changed()
+    }
+
+    @Synchronized fun setMicDevice(d: String) {
+        if (d != "auto" && d.isEmpty()) return
+        if (d != "auto" && d !in micDevices()) return
+        if (d == micDevice) return
+        micDevice = d
+        getSharedPreferences("bridge", MODE_PRIVATE).edit().putString("micDevice", d).apply()
+        if (micOn) mic.restartRecorder()
+        changed()
+    }
+
+    private fun micDevices(): List<String> {
+        val am = getSystemService(AUDIO_SERVICE) as AudioManager
+        // The back mic (AUDIO_DEVICE_IN_BACK_MIC) is exposed to apps as TYPE_BUILTIN_MIC with address "back".
+        return am.getDevices(AudioManager.GET_DEVICES_INPUTS)
+            .filter { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+            .map { it.address }.filter { it.isNotEmpty() }.distinct()
+    }
+
     @Synchronized fun setTorch(on: Boolean) {
         if (on && !(camOn && cam.flashAvailable)) {
             reportError("Flash is only available on the back camera"); torch = false; return
@@ -194,6 +228,8 @@ class BridgeService : Service() {
         .put("width", cam.size.width).put("height", cam.size.height).put("fps", CamStreamer.FPS)
         .put("sensorRotation", cam.sensorRotation)
         .put("orientation", cam.orientation)
+        .put("micMode", micMode).put("micDevice", micDevice)
+        .put("micDevices", JSONArray(micDevices()))
         .put("quality", quality).put("torch", torch).put("torchAvailable", cam.flashAvailable)
         .put("zoom", zoom.toDouble()).put("maxZoom", cam.maxZoom.toDouble())
         .put("exposure", exposure).put("exposureMin", cam.exposureMin).put("exposureMax", cam.exposureMax)

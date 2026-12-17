@@ -85,14 +85,28 @@ class _Worker:
         pass
 
 
+def apply_gain(pcm: np.ndarray, gain_db: float) -> np.ndarray:
+    """Boost int16 PCM by gain_db (clamped 0..30) with a soft limiter; returns int16. 0 dB returns the input."""
+    gain_db = min(30.0, max(0.0, float(gain_db)))
+    if gain_db == 0.0 or pcm.size == 0:
+        return pcm
+    x = pcm.astype(np.float32) * (10.0 ** (gain_db / 20.0) / 32768.0)
+    a = np.abs(x)
+    over = a > 0.8
+    if over.any():  # linear below 0.8, smooth compression toward 1.0 above
+        x = np.where(over, np.sign(x) * (0.8 + 0.2 * np.tanh((a - 0.8) / 0.2)), x)
+    return np.clip(np.rint(x * 32768.0), -32766, 32766).astype("<i2")
+
+
 class AudioSink(_Worker):
     """Phone PCM -> jitter buffer -> 'CABLE Input' (so apps hear it on 'CABLE Output')."""
     name = "audio"
     MAX_BUFFER_MS = 120  # cap latency: drop oldest audio beyond this
     TARGET_MS = 40       # start playing once this much is buffered
 
-    def __init__(self, token_fn, device_hint: str = "CABLE Input"):
+    def __init__(self, token_fn, device_hint: str = "CABLE Input", gain_db_fn=None):
         self._hint = device_hint
+        self._gain_db_fn = gain_db_fn or (lambda: 0.0)
         self.level = 0.0  # recent peak, 0..1, for the tray
         super().__init__(token_fn)
 
@@ -104,6 +118,8 @@ class AudioSink(_Worker):
                 api = apis[d["hostapi"]]["name"]
                 if "WASAPI" in api:
                     return i, True
+                if "WDM-KS" in api:
+                    continue  # WDM-KS opens fail intermittently ("usbTerminalGUID"); never use it
                 best = best if best is not None else i
         if best is None:
             raise OSError(f"output device '{self._hint}' not found (is VB-CABLE installed?)")
@@ -122,6 +138,7 @@ class AudioSink(_Worker):
         buf = bytearray()  # jitter buffer: phone appends at the end, sound card takes from the front
         lock = threading.Lock()
         primed = False
+        pending = bytearray()  # bytes of an incomplete trailing frame
 
         def callback(outdata, frames, _time, _status):
             nonlocal primed
@@ -144,9 +161,20 @@ class AudioSink(_Worker):
                 data = s.recv(4096)
                 if not data:
                     raise ConnectionError("audio stream closed by phone")
-                pcm = np.frombuffer(data[: len(data) // 2 * 2], dtype="<i2")
-                if pcm.size:
-                    self.level = max(self.level * 0.9, float(np.abs(pcm).max()) / 32768.0)
+                pending += data
+                whole = len(pending) // frame * frame  # only whole sample frames enter the buffer
+                if not whole:
+                    continue
+                data = bytes(pending[:whole]); del pending[:whole]
+                pcm = np.frombuffer(data, dtype="<i2")
+                try:
+                    gain = float(self._gain_db_fn())
+                except Exception:
+                    gain = 0.0
+                if gain > 0.0:
+                    pcm = apply_gain(pcm, gain)
+                    data = pcm.tobytes()
+                self.level = max(self.level * 0.9, float(np.abs(pcm.astype(np.int32)).max()) / 32768.0)
                 with lock:
                     buf.extend(data)
                     excess = len(buf) - self.MAX_BUFFER_MS * bytes_per_ms

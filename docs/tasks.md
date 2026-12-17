@@ -24,6 +24,8 @@
 - 2026-12-17 T6 Camo-style features (done): portrait→landscape fill (phone reports orientation, PC rotates upright + crops 16:9), 1080p/8 Mbps default (720p/4 Mbps option, AVC High), torch, sensor zoom, exposure, backgrounds (MediaPipe selfie segmenter, local, hash pinned; scripts/fetch-model.ps1), Tk control window (tray left-click / second launch). Verified on device with tests/device_features.py: all controls reported back, frames checked by eye (upright fill, fit, zoom 2x, bright, blur, colour, 720p); background effect opens no sockets.
 - 2026-12-17 T7 Public release prep: setup.ps1 one-step installer (winget for Python/adb/OBS; VB-CABLE from vb-audio.com with Authenticode check), release signing (key outside repo), README/DEVELOPING docs, personal data moved to CLAUDE.local.md.
 
+- 2026-12-17 T8 Mic level: phone mic choice (setPreferredDevice by address) + noise reduction on/off (VOICE_COMMUNICATION vs MIC), PC boost 0-30 dB with soft limiter, level meter. Measured with tests/device_mic_compare.py (speech-like noise from PC speakers): voice mode ~-29.5 dBFS on any mic (phone fuses both), raw bottom -31.9, raw back -43.0 (the faint mic). Windows mic volume was 100%. +10 dB boost -> -21 dBFS, peaks -3.5: made +10 dB the default. Background panel moved under the preview so the window fits a 1366x768-class work area. AudioSink never falls back to WDM-KS.
+
 ## Next
 - 1-hour soak test (mic-only, then mic + camera).
 - Mic level meter in the window.

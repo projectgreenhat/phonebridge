@@ -26,7 +26,7 @@ class Bridge:
         self._sock: socket.socket | None = None
         self._send_lock = threading.Lock()
         self._stop = threading.Event()
-        self.audio = AudioSink(lambda: self.cfg["token"])
+        self.audio = AudioSink(lambda: self.cfg["token"], gain_db_fn=lambda: self.cfg["mic_gain_db"])
         self.vcam = VirtualCam()  # open for the app's whole life: Meet etc. never lose the camera
         self.processor = FrameProcessor(self.vcam, self._view)
         self.video = VideoSink(lambda: self.cfg["token"], self.processor)
@@ -39,6 +39,12 @@ class Bridge:
 
     def set_cam(self, on: bool):
         self.want["cam"] = on; self.cfg.set(cam=on); self._send({"cmd": "set", "cam": on}); self._changed()
+
+    def set_mic_mode(self, mode: str):
+        self._send({"cmd": "set", "micMode": mode})
+
+    def set_mic_device(self, device: str):
+        self._send({"cmd": "set", "micDevice": device})
 
     def flip(self):
         self._send({"cmd": "set", "facing": "back" if self.phone.get("facing") == "front" else "front"})

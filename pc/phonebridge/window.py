@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 
 PREVIEW_W, PREVIEW_H = 480, 270
 PREVIEW_MS = 66      # ~15 fps
+METER_MS = 66        # ~15 fps
 REFRESH_MS = 250
 EVENT_MS = 100
 
@@ -86,8 +87,29 @@ class Window:
         f = ttk.LabelFrame(right, text="Microphone")
         f.grid(row=0, column=0, sticky="ew", pady=(0, 6)); f.columnconfigure(0, weight=1)
         self.v_mic = tk.BooleanVar()
+        f.columnconfigure(1, weight=1)
         ttk.Checkbutton(f, text="On", variable=self.v_mic,
-                        command=lambda: self.b.set_mic(self.v_mic.get())).grid(sticky="w", **pad)
+                        command=lambda: self.b.set_mic(self.v_mic.get())).grid(row=0, column=0, sticky="w", **pad)
+        ttk.Label(f, text="Mic").grid(row=1, column=0, sticky="w", **pad)
+        self.v_micdev = tk.StringVar(value="Auto")
+        self.w_micdev = ttk.Combobox(f, textvariable=self.v_micdev, state="readonly", width=14,
+                                     values=("Auto",))
+        self.w_micdev.grid(row=1, column=1, columnspan=2, sticky="e", **pad)
+        self.w_micdev.bind("<<ComboboxSelected>>", self._on_mic_device)
+        self.v_nr = tk.BooleanVar(value=True)
+        self.w_nr = ttk.Checkbutton(f, text="Noise reduction", variable=self.v_nr,
+                                    command=lambda: self.b.set_mic_mode("voice" if self.v_nr.get() else "raw"))
+        self.w_nr.grid(row=2, column=0, columnspan=3, sticky="w", **pad)
+        self.v_gain = tk.DoubleVar(value=0)
+        self.l_gain = ttk.Label(f, text="+0 dB", width=7, anchor="e")
+        self.w_gain = self._scale(f, 3, "Boost", self.v_gain, 0, 30, self.l_gain,
+                                  lambda v: f"+{round(v)} dB", lambda v: self.cfg.set(mic_gain_db=float(round(v))), "gain")
+        ttk.Label(f, text="Level").grid(row=4, column=0, sticky="w", **pad)
+        self.meter = tk.Canvas(f, width=170, height=10, highlightthickness=1, highlightbackground="#999",
+                               background="#eee")
+        self.meter.grid(row=4, column=1, sticky="ew", padx=4, pady=4)
+        self._meter_bar = self.meter.create_rectangle(0, 0, 0, 10, width=0, fill="#2ea043")
+        self._meter_job = None
 
         # Camera
         f = ttk.LabelFrame(right, text="Camera")
@@ -143,8 +165,9 @@ class Window:
             row=2, column=0, columnspan=2, sticky="w", **pad)
 
         # Background
-        f = ttk.LabelFrame(right, text="Background")
-        f.grid(row=3, column=0, sticky="ew"); f.columnconfigure(1, weight=1)
+        # Under the preview, so the window stays short enough for laptop screens.
+        f = ttk.LabelFrame(left, text="Background")
+        f.grid(row=1, column=0, sticky="ew", pady=(10, 0)); f.columnconfigure(1, weight=1)
         self.v_bg = tk.StringVar(value="none")
         bf = ttk.Frame(f); bf.grid(row=0, column=0, columnspan=3, sticky="w", **pad)
         for t, v in (("None", "none"), ("Blur", "blur"), ("Colour", "color"), ("Image", "image")):
@@ -190,6 +213,21 @@ class Window:
         v = self.v_rot.get()
         self.cfg.set(rotation="auto" if v == "Auto" else int(v))
 
+    def _on_mic_device(self, _e=None):
+        self.b.set_mic_device({"Auto": "auto", "Main (bottom)": "bottom", "Top (back)": "back"}
+                              .get(self.v_micdev.get(), "auto"))
+
+    def _update_meter(self):
+        self._meter_job = None
+        if not self._visible:
+            return
+        lvl = min(1.0, max(0.0, float(self.b.audio.level))) if self.b.connected else 0.0
+        w = int(self.meter.winfo_width() or 170)
+        colour = "#d73a49" if lvl > 0.95 else "#e3a008" if lvl > 0.7 else "#2ea043"
+        self.meter.coords(self._meter_bar, 0, 0, int(w * lvl), 12)
+        self.meter.itemconfigure(self._meter_bar, fill=colour)
+        self._meter_job = self.root.after(METER_MS, self._update_meter)
+
     def _choose_colour(self):
         _rgb, hexv = colorchooser.askcolor(color=self.cfg["bg_color"], parent=self.root, title="Background colour")
         if hexv:
@@ -216,9 +254,14 @@ class Window:
         self._sync()
         if self._preview_job is None:
             self._preview_job = r.after(PREVIEW_MS, self._update_preview)
+        if self._meter_job is None:
+            self._meter_job = r.after(METER_MS, self._update_meter)
 
     def hide(self):
         self._visible = False
+        if self._meter_job is not None:
+            self.root.after_cancel(self._meter_job)
+            self._meter_job = None
         if self._preview_job is not None:
             self.root.after_cancel(self._preview_job)
             self._preview_job = None
@@ -277,6 +320,19 @@ class Window:
         b, cfg, p = self.b, self.cfg, self.b.phone
         on = bool(p) and b.connected
         self.v_mic.set(bool(p.get("mic")) if on else b.want["mic"])
+        names = {"bottom": "Main (bottom)", "back": "Top (back)"}
+        devs = [names[d] for d in ("bottom", "back") if d in (p.get("micDevices") or [])]
+        self.w_micdev.configure(values=["Auto"] + devs)
+        if on:
+            self.v_micdev.set(names.get(p.get("micDevice", "auto"), "Auto"))
+            self.v_nr.set(p.get("micMode", "voice") != "raw")
+        self.w_micdev.state(["!disabled"] if on else ["disabled"])
+        self.w_nr.state(["!disabled"] if on else ["disabled"])
+        if "gain" not in self._dragging:
+            g = float(cfg["mic_gain_db"])
+            self.v_gain.set(g)
+            self.l_gain.configure(text=f"+{round(g)} dB")
+        self.w_gain.state(["!disabled"] if on else ["disabled"])
         cam = bool(p.get("cam")) if on else b.want["cam"]
         self.v_cam.set(cam)
         self.v_facing.set(p.get("facing", "front") if on else self.v_facing.get())

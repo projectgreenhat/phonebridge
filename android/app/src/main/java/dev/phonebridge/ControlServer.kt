@@ -60,6 +60,8 @@ class ControlServer(private val svc: BridgeService) {
                         if (msg.has("quality")) svc.setQuality(msg.getString("quality"))
                         if (msg.has("torch")) svc.setTorch(msg.getBoolean("torch"))
                         if (msg.has("zoom")) svc.setZoom(msg.getDouble("zoom").toFloat())
+                        if (msg.has("micMode")) svc.setMicMode(msg.getString("micMode"))
+                        if (msg.has("micDevice")) svc.setMicDevice(msg.getString("micDevice"))
                         if (msg.has("exposure")) svc.setExposure(msg.getInt("exposure"))
                     }
                 }

@@ -35,15 +35,19 @@ Newline-delimited JSON, both directions. Unknown commands/fields are ignored (so
     `"quality":"720p"|"1080p"` (restarts the camera if on),
     `"torch":bool` (back camera only; ignored + error if unavailable),
     `"zoom":float` (1.0 … maxZoom, sensor crop via SCALER_CROP_REGION, no restart),
-    `"exposure":int` (AE compensation steps, exposureMin … exposureMax, no restart)
+    `"exposure":int` (AE compensation steps, exposureMin … exposureMax, no restart),
+    `"micMode":"voice"|"raw"` (voice = VOICE_COMMUNICATION source: echo cancellation + noise suppression; raw = MIC source, no processing),
+    `"micDevice":"auto"|"bottom"|"back"` (which built-in mic: AudioRecord.setPreferredDevice to the built-in input whose address matches; auto = let Android choose)
+    — micMode/micDevice re-create the AudioRecord without closing the audio socket (no new header).
 - Phone → PC: `{"type":"state","v":1, ...}` sent on connect and on every change, with
   `mic, cam: bool`, `facing`, `width, height, fps: int` (encoded stream size, sensor-native landscape),
   `sensorRotation: int`, `orientation: 0|90|180|270` (how the phone is held, see below),
   `quality: "720p"|"1080p"`, `torch: bool`, `torchAvailable: bool` (current facing has a flash),
   `zoom: float`, `maxZoom: float`, `exposure, exposureMin, exposureMax: int`,
+  `micMode: "voice"|"raw"`, `micDevice: "auto"|"bottom"|"back"`, `micDevices: [str]` (addresses of built-in mics found, e.g. ["bottom","back"]),
   `perms: {"mic":bool,"cam":bool}`, optional `error: str`.
   Also `{"type":"pong"}`, `{"type":"error","msg":str}`.
-- Phone persists `facing`, `quality`, `zoom`, `exposure` in private prefs. `torch` is never persisted and turns off whenever the camera closes or facing changes.
+- Phone persists `facing`, `quality`, `zoom`, `exposure`, `micMode`, `micDevice` in private prefs. `torch` is never persisted and turns off whenever the camera closes or facing changes.
 
 #### Orientation and upright rotation
 The phone does **not** rotate video; frames are sensor-native landscape. While the camera is on, the phone runs an
@@ -67,7 +71,7 @@ Stream exists only while cam is on. `quality` 1080p: 1920×1080 @ 30 fps, 8 Mbps
 ## PC components (`pc/phonebridge/`)
 - `adb.py` find adb, check device, ensure forwards, watchdog thread
 - `control.py` control socket client, state callbacks
-- `audio_sink.py` socket → ring buffer → `sounddevice` output to "CABLE Input"
+- `AudioSink` socket → gain (config `mic_gain_db`, 0…30 dB, soft limiter so boosted speech never hard-clips) → jitter buffer → `sounddevice` output to "CABLE Input"; exposes `level` (post-gain peak) for the window's meter
 - `video_sink.py` socket → PyAV H.264 decode → `VirtualCam` (pyvirtualcam, OBS backend)
 - `tray.py` pystray icon + menu; `__main__.py` wires it together
 
