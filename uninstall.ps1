@@ -6,7 +6,7 @@ remove them from Windows Settings > Apps if you don't need them.
 $ErrorActionPreference = 'Continue'
 Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" | Where-Object { $_.CommandLine -match '-m phonebridge' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
-foreach ($d in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Startup'))) {
+foreach ($d in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Startup'))) {
     Remove-Item (Join-Path $d 'PhoneBridge.lnk') -ErrorAction SilentlyContinue
 }
 $dir = Join-Path $env:LOCALAPPDATA 'PhoneBridge'

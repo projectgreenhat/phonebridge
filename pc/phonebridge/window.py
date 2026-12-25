@@ -35,6 +35,8 @@ class Window:
         self.cfg = bridge.cfg
         self.root = root or tk.Tk()
         self._show_ev = threading.Event()
+        self._show_waiters: list = []
+        self.restart = False
         self._quit_ev = threading.Event()
         self._visible = False
         self._preview_job = None
@@ -56,8 +58,12 @@ class Window:
 
     # ---- thread-safe requests ------------------------------------------------------------------
 
-    def request_show(self):
+    def request_show(self) -> threading.Event:
+        """Returns an event that is set once the window is really on screen."""
+        done = threading.Event()
+        self._show_waiters.append(done)
         self._show_ev.set()
+        return done
 
     def request_quit(self):
         self._quit_ev.set()
@@ -187,7 +193,11 @@ class Window:
         # Status bar
         self.v_status = tk.StringVar()
         ttk.Separator(r).grid(row=1, column=0, sticky="ew")
-        ttk.Label(r, textvariable=self.v_status, anchor="w", padding=(10, 3)).grid(row=2, column=0, sticky="ew")
+        bar = ttk.Frame(r); bar.grid(row=2, column=0, sticky="ew"); bar.columnconfigure(0, weight=1)
+        ttk.Label(bar, textvariable=self.v_status, anchor="w", padding=(10, 3)).grid(row=0, column=0, sticky="ew")
+        # Also here, not only in the tray menu, so the app can be controlled if the tray icon is missing.
+        ttk.Button(bar, text="Restart", command=self._restart).grid(row=0, column=1, padx=4, pady=4)
+        ttk.Button(bar, text="Quit", command=self.quit).grid(row=0, column=2, padx=(0, 10), pady=4)
 
     def _scale(self, parent, row, label, var, lo, hi, value_label, fmt, on_release, key, span=1):
         """Label + horizontal scale + value label; sends on release, label follows while dragging."""
@@ -274,7 +284,13 @@ class Window:
         if self._show_ev.is_set():
             self._show_ev.clear()
             self.show()
+            while self._show_waiters:
+                self._show_waiters.pop().set()
         self.root.after(EVENT_MS, self._poll_events)
+
+    def _restart(self):
+        self.restart = True
+        self.quit()
 
     def quit(self):
         if self.on_quit:

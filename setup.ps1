@@ -169,15 +169,18 @@ function Install-Shortcuts($app) {
     $pc = Join-Path $app 'pc'
     $target = Join-Path $pc '.venv\Scripts\pythonw.exe'
     $sh = New-Object -ComObject WScript.Shell
-    $places = @([Environment]::GetFolderPath('Programs'))
-    if (-not $NoStartup) { $places += [Environment]::GetFolderPath('Startup') }
+    $startup = [Environment]::GetFolderPath('Startup')
+    $places = @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))
+    if (-not $NoStartup) { $places += $startup }
     foreach ($dir in $places) {
         $l = $sh.CreateShortcut((Join-Path $dir 'PhoneBridge.lnk'))
-        $l.TargetPath = $target; $l.Arguments = '-m phonebridge'; $l.WorkingDirectory = $pc
+        $l.TargetPath = $target; $l.WorkingDirectory = $pc
+        $l.Arguments = if ($dir -eq $startup) { '-m phonebridge' } else { '-m phonebridge --show' }  # at login: tray only
+        $l.IconLocation = Join-Path $pc 'phonebridge\icon.ico'
         $l.Description = 'Phone as USB webcam and microphone'
         $l.Save()
     }
-    Ok "Start menu: PhoneBridge$(if (-not $NoStartup) { ' (also starts with Windows)' })"
+    Ok "Desktop and Start menu: PhoneBridge$(if (-not $NoStartup) { ' (also starts with Windows)' })"
 }
 
 # ---------------------------------------------------------------------------------------------

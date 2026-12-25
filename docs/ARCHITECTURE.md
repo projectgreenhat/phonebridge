@@ -86,5 +86,12 @@ Stream exists only while cam is on. `quality` 1080p: 1920×1080 @ 30 fps, 8 Mbps
 Left-click the tray icon (or launch the app again) to open it. Tkinter, closes to tray. Live preview plus every control:
 mic, camera, front/back, flash, quality, zoom, brightness, framing, rotation, mirror, background.
 
+## Starting and recovering
+`single_instance.py`: the running copy listens on 127.0.0.1:27190. A second launch sends `show`; the copy answers `hi` (alive)
+and `ok` (window really shown, set by the Tk thread). If either is missing, the launch ends that process (only if its command
+line is PhoneBridge's) and takes over; a named mutex keeps repeated clicks from replacing each other.
+The tray re-checks its icon every 5 s and re-adds it: pystray ignores a failed add, which can happen while Windows is still
+loading at login. Crashes in any thread go to `phonebridge.log` (pythonw has no console).
+
 ## Virtual camera
 `pyvirtualcam` on Windows needs a DirectShow filter. We use **OBS Studio's virtual camera** (device "OBS Virtual Camera"): signed by the OBS Project and maintained. Unity Capture was rejected: unsigned DLL, unmaintained since 2023, loaded into every camera-using app. `VirtualCam` keeps the virtual camera open for the app's whole life and shows black (re-sent 1/s) while the phone camera is off, so call apps (Meet) never lose the device and need no refresh when the camera is switched on. The phone camera itself is still closed while off. DirectShow cameras show in Chrome, Edge, Zoom, Teams, Meet, OBS; not in UWP/Store apps (Windows 10 limitation).

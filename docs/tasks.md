@@ -26,6 +26,8 @@
 
 - 2026-12-17 T8 Mic level: phone mic choice (setPreferredDevice by address) + noise reduction on/off (VOICE_COMMUNICATION vs MIC), PC boost 0-30 dB with soft limiter, level meter. Measured with tests/device_mic_compare.py (speech-like noise from PC speakers): voice mode ~-29.5 dBFS on any mic (phone fuses both), raw bottom -31.9, raw back -43.0 (the faint mic). Windows mic volume was 100%. +10 dB boost -> -21 dBFS, peaks -3.5: made +10 dB the default. Background panel moved under the preview so the window fits a 1366x768-class work area. AudioSink never falls back to WDM-KS.
 
+- 2026-12-25 T9 Missing tray icon (reported once; needed a PC restart). Nothing was logged; likely cause: pystray ignores a failed Shell_NotifyIcon add at login. Added icon self-repair, crash logging, desktop shortcut (`--show`), stuck-copy takeover, Restart/Quit in the window. Tested on the real app: not running (0.9 s), hidden (0.6 s), frozen + 3 clicks (3.2 s, one copy left), restart.
+
 ## Next
 - 1-hour soak test (mic-only, then mic + camera).
 - Mic level meter in the window.

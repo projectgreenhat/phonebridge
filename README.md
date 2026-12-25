@@ -60,6 +60,7 @@ You don't need to open it again: the PC starts it over USB.
 ## Using it
 PhoneBridge starts with Windows and sits in the system tray (bottom-right, maybe under **^**).
 
+- **Double-click PhoneBridge on the desktop** to open the window at any time. If the app isn't running it starts; if it's stuck it's replaced.
 - **Left-click** the tray icon to open the window. **Right-click** for a quick menu.
 - **Microphone** and **Camera** switch independently. They also work from the app on the phone.
 - The tray icon is grey when the phone isn't connected, green with the mic on, and blue with the camera on.
@@ -91,6 +92,7 @@ Changing quality or switching cameras restarts the phone camera: the call freeze
 ## Troubleshooting
 | Problem | Fix |
 |---|---|
+| No tray icon, or the app seems stuck | Double-click **PhoneBridge** on the desktop. The window also has **Restart** and **Quit** buttons. No PC restart needed. |
 | Tray says "No phone" | Check the cable (some cables are charge-only), USB debugging is on, and you allowed the prompt on the phone. |
 | "PhoneBridge app is not installed on the phone" | Run setup again with the phone connected. |
 | Phone install blocked (Xiaomi) | Open **Files â†’ Downloads â†’ PhoneBridge.apk** on the phone and tap **Install**, or turn on **Install via USB** and run setup again. |

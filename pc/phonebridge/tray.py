@@ -1,9 +1,12 @@
 """System-tray UI: Microphone / Camera switches and camera view options."""
+import ctypes
 import logging
 import os
+import threading
 
 import pystray
 from PIL import Image, ImageDraw
+from pystray._util import win32
 
 from .bridge import Bridge
 from .config import DATA_DIR
@@ -27,12 +30,31 @@ def _icon(mic: bool, cam: bool, connected: bool) -> Image.Image:
     return img
 
 
+class _Icon(pystray.Icon):
+    """pystray adds the icon once and ignores failure, which happens when Windows is busy (e.g. right after login)
+    and left the app running with no icon. ensure() checks that the icon exists and adds it again if not."""
+
+    def _message(self, code, flags, **kwargs):
+        self.last_ok = bool(win32.Shell_NotifyIcon(code, win32.NOTIFYICONDATAW(
+            cbSize=ctypes.sizeof(win32.NOTIFYICONDATAW), hWnd=self._hwnd, hID=id(self) & 0xFFFFFFFF, uFlags=flags,
+            **kwargs)))
+        return self.last_ok
+
+    def ensure(self) -> bool:
+        """True if the icon was already there."""
+        if not self.visible or self._message(win32.NIM_MODIFY, win32.NIF_TIP, szTip=self.title):
+            return True
+        self._show()
+        return False
+
+
 class Tray:
     def __init__(self, bridge: Bridge, on_open=None, on_quit=None):
         self.b = bridge
+        self._stopped = threading.Event()
         self._on_open = on_open or (lambda: None)   # must be thread-safe (pystray calls from its own thread)
         self._on_quit = on_quit or (lambda: None)
-        self.icon = pystray.Icon("PhoneBridge", _icon(False, False, False), "PhoneBridge", menu=self._menu())
+        self.icon = _Icon("PhoneBridge", _icon(False, False, False), "PhoneBridge", menu=self._menu())
         bridge.listeners.append(self.refresh)
 
     def _menu(self):
@@ -78,6 +100,16 @@ class Tray:
     def run(self):
         """Non-blocking: the Tk mainloop owns the main thread."""
         self.icon.run_detached()
+        threading.Thread(target=self._watch, name="tray-watch", daemon=True).start()
+
+    def _watch(self):
+        while not self._stopped.wait(5):
+            try:
+                if not self.icon.ensure():
+                    log.warning("tray icon was missing; added again: %s", "ok" if self.icon.last_ok else "failed, will retry")
+            except Exception:
+                log.exception("tray icon check failed")
 
     def stop(self):
+        self._stopped.set()
         self.icon.stop()
